@@ -315,11 +315,22 @@ class OnDemandCourseMaterialItemsV1(object):
         @rtype: OnDemandCourseMaterialItems
         """
 
-        dom = get_page(session, OPENCOURSE_ONDEMAND_COURSE_MATERIALS,
-                       json=True,
-                       class_name=course_name)
-        return OnDemandCourseMaterialItemsV1(
-            dom['linked']['onDemandCourseMaterialItems.v1'])
+        try:
+            # try the old v1 route first
+            dom = get_page(session,
+                           OPENCOURSE_ONDEMAND_COURSE_MATERIALS,
+                           json=True,
+                           class_name=course_name)
+            items = dom['linked']['onDemandCourseMaterialItems.v1']
+        except Exception as e:
+            # if it fails (HTML “Route Does Not Exist”), fall back to v2
+            logging.debug("v1 syllabus route failed (%s), falling back to v2", e)
+            dom = get_page(session,
+                           OPENCOURSE_ONDEMAND_COURSE_MATERIALS_V2,
+                           json=True,
+                           class_name=course_name)
+            items = dom['linked']['onDemandCourseMaterialItems.v2']
+        return OnDemandCourseMaterialItemsV1(items)
 
     def get(self, lesson_id):
         """
