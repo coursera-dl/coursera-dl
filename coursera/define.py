@@ -71,6 +71,13 @@ OPENCOURSE_PROGRAMMING_ASSIGNMENTS_URL = \
     'https://api.coursera.org/api/onDemandProgrammingLearnerAssignments.v1/{course_id}~{element_id}?fields=submissionLearnerSchema'
 OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_URL = \
     'https://api.coursera.org/api/onDemandProgrammingImmediateInstructions.v1/{course_id}~{element_id}'
+# New v2 endpoint for immediate instructions (fallback if v1 is gone)
+OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_V2 = \
+    'https://api.coursera.org/api/onDemandProgrammingImmediateInstructions.v2/{course_id}~{element_id}'
+# New v2 endpoint for programming assignments (fallback if v1 is removed)
+OPENCOURSE_PROGRAMMING_ASSIGNMENTS_V2 = \
+    'https://api.coursera.org/api/onDemandProgrammingLearnerAssignments.v2/{course_id}~{element_id}?fields=submissionLearnerSchema'
+    
 OPENCOURSE_REFERENCES_POLL_URL = \
     "https://api.coursera.org/api/onDemandReferences.v1/?courseId={course_id}&q=courseListed&fields=name%2CshortId%2Cslug%2Ccontent&includes=assets"
 OPENCOURSE_REFERENCE_ITEM_URL = \
@@ -351,7 +358,11 @@ OPENCOURSE_PEER_ASSIGNMENT_INSTRUCTIONS = (
 #   }
 # }
 POST_OPENCOURSE_API_QUIZ_SESSION = 'https://api.coursera.org/api/opencourse.v1/user/{user_id}/course/{class_name}/item/{quiz_id}/quiz/session'
-
+# v2 fallback for quiz session & getState
+POST_OPENCOURSE_API_QUIZ_SESSION_V2 = (
+    'https://api.coursera.org/api/opencourse.v2/user/{user_id}/course/{class_name}/'
+    'item/{quiz_id}/quiz/session'
+)
 #POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE = 'https://api.coursera.org/api/opencourse.v1/user/4958/course/text-mining/item/7OQHc/quiz/session/opencourse~bVgqTevEEeWvGQrWsIkLlw:4958:BiNDdOvPEeWAkwqbKEEh3w@13:1468773901987@1/action/getState?autoEnroll=false'
 # Sample response:
 #
@@ -435,7 +446,10 @@ POST_OPENCOURSE_API_QUIZ_SESSION = 'https://api.coursera.org/api/opencourse.v1/u
 # }
 #
 POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE = 'https://api.coursera.org/api/opencourse.v1/user/{user_id}/course/{class_name}/item/{quiz_id}/quiz/session/{session_id}/action/getState?autoEnroll=false'
-
+POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE_V2 = (
+    'https://api.coursera.org/api/opencourse.v2/user/{user_id}/course/{class_name}/'
+    'item/{quiz_id}/quiz/session/{session_id}/action/getState?autoEnroll=false'
+)
 #POST_OPENCOURSE_ONDEMAND_EXAM_SESSIONS = 'https://api.coursera.org/api/onDemandExamSessions.v1/-N44X0IJEeWpogr5ZO8qxQ~YV0W4~10!~1467462079068/actions?includes=gradingAttempts'
 # Sample response:
 #

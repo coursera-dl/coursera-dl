@@ -139,8 +139,15 @@ class CourseraExtractor(PlatformExtractor):
                 for lecture in available_lectures:
                     typename = lecture.type_name
 
-                    logging.info('Processing lecture         %s (%s)',
-                                 lecture.slug, typename)
+                    logging.info('Processing lecture         %s (%s)', lecture.slug, typename)
+
+                    # — support staff-graded quizzes —
+                    if typename == 'staffGraded':
+                        if download_quizzes:
+                            links = course.extract_links_from_quiz(lecture.id)
+                            lectures.append((lecture.slug, links))
+                        continue
+
                     # Empty dictionary means there were no data
                     # None means an error occurred
                     links = {}
@@ -166,9 +173,15 @@ class CourseraExtractor(PlatformExtractor):
                             lecture.id)
 
                     elif typename in ('gradedProgramming', 'ungradedProgramming'):
-                        links = course.extract_links_from_programming(
+                        try:
+                            links = course.extract_links_from_programming(
                             lecture.id)
-
+                        except Exception as e:
+                            logging.error(
+                                'Error while extracting links from programming assignment "%s": %s',
+                                lecture.slug, str(e))
+                            error_occurred = True
+                            continue
                     elif typename == 'quiz':
                         if download_quizzes:
                             links = course.extract_links_from_quiz(
@@ -184,10 +197,12 @@ class CourseraExtractor(PlatformExtractor):
                             links = course.extract_links_from_programming_immediate_instructions(
                                 lecture.id)
 
-                    elif typename == 'notebook':
+                    elif typename in ['notebook', 'ungradedLab']:
                         if download_notebooks and not self._notebook_downloaded:
                             logging.warning(
                                 'According to notebooks platform, content will be downloaded first')
+                            import pdb
+                            pdb.set_trace()
                             links = course.extract_links_from_notebook(
                                 lecture.id)
                             self._notebook_downloaded = True

@@ -219,33 +219,34 @@ def main():
     Main entry point for execution as a program (instead of as a module).
     """
 
-    args = parse_args()
+    arguments = parse_args()
     logging.info('coursera_dl version %s', __version__)
     completed_classes = []
     classes_with_errors = []
 
     mkdir_p(PATH_CACHE, 0o700)
-    if args.clear_cache:
+    if arguments.clear_cache:
         shutil.rmtree(PATH_CACHE)
-    if args.list_courses:
+    if arguments.list_courses:
         logging.info('Listing enrolled courses')
-        list_courses(args)
+        list_courses(arguments)
         return
 
     session = get_session()
-    if args.cookies_cauth:
-        session.cookies.set('CAUTH', args.cookies_cauth)
-    else:
-        login(session, args.username, args.password)
-    if args.specialization:
-        args.class_names = expand_specializations(session, args.class_names)
 
-    for class_index, class_name in enumerate(args.class_names):
+    if arguments.cookies_cauth:
+        session.cookies.set('CAUTH', arguments.cookies_cauth)
+    else:
+        login(session, arguments.username, arguments.password)
+    if arguments.specialization:
+        arguments.class_names = expand_specializations(session, arguments.class_names)
+
+    for class_index, class_name in enumerate(arguments.class_names):
         try:
             logging.info('Downloading class: %s (%d / %d)',
-                         class_name, class_index + 1, len(args.class_names))
+                         class_name, class_index + 1, len(arguments.class_names))
             error_occurred, completed = download_class(
-                session, args, class_name)
+                session, arguments, class_name)
             if completed:
                 completed_classes.append(class_name)
             if error_occurred:
@@ -264,11 +265,11 @@ def main():
         except AuthenticationFailed as e:
             logging.error('Could not authenticate: %s', e)
 
-        if class_index + 1 != len(args.class_names):
+        if class_index + 1 != len(arguments.class_names):
             logging.info('Sleeping for %d seconds before downloading next course. '
                          'You can change this with --download-delay option.',
-                         args.download_delay)
-            time.sleep(args.download_delay)
+                         arguments.download_delay)
+            time.sleep(arguments.download_delay)
 
     if completed_classes:
         logging.info('-' * 80)
