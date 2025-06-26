@@ -24,6 +24,7 @@ from .utils import (BeautifulSoup, make_coursera_absolute_url,
 from .network import get_reply, get_page, post_page_and_reply
 from .define import (OPENCOURSE_SUPPLEMENT_URL,
                      OPENCOURSE_PROGRAMMING_ASSIGNMENTS_URL,
+                     OPENCOURSE_PROGRAMMING_ASSIGNMENTS_V2,
                      OPENCOURSE_ASSET_URL,
                      OPENCOURSE_ASSETS_URL,
                      OPENCOURSE_API_ASSETS_V1_URL,
@@ -37,6 +38,7 @@ from .define import (OPENCOURSE_SUPPLEMENT_URL,
                      OPENCOURSE_REFERENCES_POLL_URL,
                      OPENCOURSE_REFERENCE_ITEM_URL,
                      OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_URL,
+                     OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_V2,
                      OPENCOURSE_PEER_ASSIGNMENT_INSTRUCTIONS,
 
                      # New feature, Notebook (Python Jupyter)
@@ -46,7 +48,9 @@ from .define import (OPENCOURSE_SUPPLEMENT_URL,
                      OPENCOURSE_NOTEBOOK_DOWNLOAD,
 
                      POST_OPENCOURSE_API_QUIZ_SESSION,
+                     POST_OPENCOURSE_API_QUIZ_SESSION_V2,
                      POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE,
+                     POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE_V2,
                      POST_OPENCOURSE_ONDEMAND_EXAM_SESSIONS,
                      POST_OPENCOURSE_ONDEMAND_EXAM_SESSIONS_GET_STATE,
 
@@ -837,30 +841,55 @@ class CourseraOnDemand(object):
         headers = self._auth_headers_with_json()
         data = {"contentRequestBody": {"argument": []}}
 
-        reply = get_page(self._session,
-                         POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE,
-                         json=True,
-                         post=True,
-                         data=json.dumps(data),
-                         headers=headers,
-                         user_id=self._user_id,
-                         class_name=self._course_name,
-                         quiz_id=quiz_id,
-                         session_id=session_id)
+        try:
+            reply = get_page(self._session,
+                             POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE,
+                             json=True,
+                             post=True,
+                             data=json.dumps(data),
+                             headers=headers,
+                             user_id=self._user_id,
+                             class_name=self._course_name,
+                             quiz_id=quiz_id,
+                             session_id=session_id)
+        except requests.exceptions.HTTPError as e:
+            logging.debug("v1 quiz getState failed (%s), falling back to v2", e)
+            reply = get_page(self._session,
+                             POST_OPENCOURSE_API_QUIZ_SESSION_GET_STATE_V2,
+                             json=True,
+                             post=True,
+                             data=json.dumps(data),
+                             headers=headers,
+                             user_id=self._user_id,
+                             class_name=self._course_name,
+                             quiz_id=quiz_id,
+                             session_id=session_id)
         return reply['contentResponseBody']['return']
 
     def _get_quiz_session_id(self, quiz_id):
         headers = self._auth_headers_with_json()
         data = {"contentRequestBody": []}
-        reply = get_page(self._session,
-                         POST_OPENCOURSE_API_QUIZ_SESSION,
-                         json=True,
-                         post=True,
-                         data=json.dumps(data),
-                         headers=headers,
-                         user_id=self._user_id,
-                         class_name=self._course_name,
-                         quiz_id=quiz_id)
+        try:
+            reply = get_page(self._session,
+                             POST_OPENCOURSE_API_QUIZ_SESSION,
+                             json=True,
+                             post=True,
+                             data=json.dumps(data),
+                             headers=headers,
+                             user_id=self._user_id,
+                             class_name=self._course_name,
+                             quiz_id=quiz_id)
+        except requests.exceptions.HTTPError as e:
+            logging.debug("v1 quiz session failed (%s), falling back to v2", e)
+            reply = get_page(self._session,
+                             POST_OPENCOURSE_API_QUIZ_SESSION_V2,
+                             json=True,
+                             post=True,
+                             data=json.dumps(data),
+                             headers=headers,
+                             user_id=self._user_id,
+                             class_name=self._course_name,
+                             quiz_id=quiz_id)
 
         return reply['contentResponseBody']['session']['id']
 
@@ -956,7 +985,7 @@ class CourseraOnDemand(object):
 
         def _add_asset(name, url, destination):
             filename, extension = os.path.splitext(clean_url(name))
-            if extension is '':
+            if extension == '':
                 return
 
             extension = clean_filename(
@@ -1412,13 +1441,25 @@ class CourseraOnDemand(object):
         @return: List of assignment text (instructions).
         @rtype: [str]
         """
-        dom = get_page(self._session, OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_URL,
-                       json=True,
-                       course_id=self._course_id,
-                       element_id=element_id)
+        try:
+            dom = get_page(self._session,
+                           OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_URL,
+                           json=True,
+                           course_id=self._course_id,
+                           element_id=element_id)
+        except requests.exceptions.HTTPError as e:
+            logging.debug("v1 immediate instructions failed (%s), falling back to v2", e)
+            dom = get_page(self._session,
+                           OPENCOURSE_PROGRAMMING_IMMEDIATE_INSTRUCTIOINS_V2,
+                           json=True,
+                           course_id=self._course_id,
+                           element_id=element_id)
 
-        return [element['assignmentInstructions']['definition']['value']
-                for element in dom['elements']]
+        # extract the text from whichever version succeeded
+        return [
+            element['assignmentInstructions']['definition']['value']
+            for element in dom.get('elements', [])
+        ]
 
     def _extract_notebook_text(self, element_id):
         """
@@ -1449,6 +1490,7 @@ class CourseraOnDemand(object):
     def _extract_assignment_text(self, element_id):
         """
         Extract assignment text (instructions).
+        Falls back to v2 if the v1 route no longer exists.
 
         @param element_id: Element id to extract assignment instructions from.
         @type element_id: str
@@ -1456,10 +1498,19 @@ class CourseraOnDemand(object):
         @return: List of assignment text (instructions).
         @rtype: [str]
         """
-        dom = get_page(self._session, OPENCOURSE_PROGRAMMING_ASSIGNMENTS_URL,
-                       json=True,
-                       course_id=self._course_id,
-                       element_id=element_id)
+        try:
+            dom = get_page(self._session,
+                           OPENCOURSE_PROGRAMMING_ASSIGNMENTS_URL,
+                           json=True,
+                            course_id=self._course_id,
+                            element_id=element_id)
+        except requests.exceptions.HTTPError as e:
+            logging.debug("v1 programming-assignments API failed (%s), retrying v2", e)
+            dom = get_page(self._session,
+                           OPENCOURSE_PROGRAMMING_ASSIGNMENTS_V2,
+                           json=True,
+                           course_id=self._course_id,
+                           element_id=element_id)
 
         return [element['submissionLearnerSchema']['definition']
                 ['assignmentInstructions']['definition']['value']
@@ -1601,7 +1652,7 @@ class CourseraOnDemand(object):
             filename, extension = os.path.splitext(clean_url(link))
             # Some courses put links to sites in supplement section, e.g.:
             # http://pandas.pydata.org/
-            if extension is '':
+            if extension == '':
                 continue
 
             # Make lowercase and cut the leading/trailing dot
