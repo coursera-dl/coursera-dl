@@ -294,11 +294,16 @@ class OnDemandCourseMaterialItemsV1(object):
         Initialization. Build a map from lessonId to Lecture (item)
 
         @param items: linked.OnDemandCourseMaterialItems key of
-            OPENCOURSE_ONDEMAND_COURSE_MATERIALS response.
+            OPENCOURSE_ONDEMAND_COURSE_MATERIALS_V2 response.
         @type items: dict
         """
         # Build a map of lessonId => Item
-        self._items = dict((item['lessonId'], item) for item in items)
+        # Filter items without lessonId and log warning
+        items_with_lesson = [item for item in items if 'lessonId' in item]
+        if len(items_with_lesson) < len(items):
+            logging.debug('Filtered %d items without lessonId',
+                          len(items) - len(items_with_lesson))
+        self._items = dict((item['lessonId'], item) for item in items_with_lesson)
 
     @staticmethod
     def create(session, course_name):
@@ -315,11 +320,11 @@ class OnDemandCourseMaterialItemsV1(object):
         @rtype: OnDemandCourseMaterialItems
         """
 
-        dom = get_page(session, OPENCOURSE_ONDEMAND_COURSE_MATERIALS,
+        dom = get_page(session, OPENCOURSE_ONDEMAND_COURSE_MATERIALS_V2,
                        json=True,
                        class_name=course_name)
         return OnDemandCourseMaterialItemsV1(
-            dom['linked']['onDemandCourseMaterialItems.v1'])
+            dom['linked']['onDemandCourseMaterialItems.v2'])
 
     def get(self, lesson_id):
         """
@@ -328,8 +333,8 @@ class OnDemandCourseMaterialItemsV1(object):
         @param lesson_id: Lesson ID.
         @type lesson_id: str
 
-        @return: Lesson JSON.
-        @rtype: dict
+        @return: ItemV2 object or None.
+        @rtype: ItemV2 or None
         Example:
         {
           "id": "AUd0k",
@@ -338,19 +343,39 @@ class OnDemandCourseMaterialItemsV1(object):
           "name": "Programming Assignment 1: Decomposition of Graphs",
           "slug": "programming-assignment-1-decomposition-of-graphs",
           "timeCommitment": 10800000,
-          "content": {
-            "typeName": "gradedProgramming",
-            "definition": {
-              "programmingAssignmentId": "zHzR5yhHEeaE0BKOcl4zJQ@2",
-              "gradingWeight": 20
-            }
+          "contentSummary": {
+            "typeName": "gradedProgramming"
           },
           "isLocked": true,
           "itemLockedReasonCode": "PREMIUM",
           "trackId": "core"
         },
         """
-        return self._items.get(lesson_id)
+        item_dict = self._items.get(lesson_id)
+        if item_dict is None:
+            return None
+
+        # Validate critical fields
+        if 'id' not in item_dict:
+            logging.warning('Item missing id field, using lesson_id: %s', lesson_id)
+            item_dict['id'] = lesson_id
+
+        # Convert dictionary to ItemV2
+        # v2 uses contentSummary instead of content
+        type_name = 'unknown'
+        if 'contentSummary' in item_dict:
+            type_name = item_dict['contentSummary'].get('typeName', 'unknown')
+        elif 'content' in item_dict:
+            type_name = item_dict['content'].get('typeName', 'unknown')
+
+        return ItemV2(
+            name=item_dict.get('name', ''),
+            id=item_dict.get('id', lesson_id),  # Fallback to lesson_id if id missing
+            slug=item_dict.get('slug', ''),
+            type_name=type_name,
+            lesson_id=item_dict.get('lessonId', lesson_id),  # Fallback
+            module_id=item_dict.get('moduleId', '')
+        )
 
 
 class Asset(namedtuple('Asset', 'id name type_name url content_type data')):
