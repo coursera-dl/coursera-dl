@@ -315,11 +315,15 @@ class OnDemandCourseMaterialItemsV1(object):
         @rtype: OnDemandCourseMaterialItems
         """
 
-        dom = get_page(session, OPENCOURSE_ONDEMAND_COURSE_MATERIALS,
-                       json=True,
-                       class_name=course_name)
-        return OnDemandCourseMaterialItemsV1(
-            dom['linked']['onDemandCourseMaterialItems.v1'])
+        try:
+            dom = get_page(session, OPENCOURSE_ONDEMAND_COURSE_MATERIALS,
+                           json=True,
+                           class_name=course_name)
+            return OnDemandCourseMaterialItemsV1(
+                dom['linked']['onDemandCourseMaterialItems.v1'])
+        except Exception as e:
+            logging.warning('Could not fetch V1 course materials (API may be deprecated): %s', e)
+            return OnDemandCourseMaterialItemsV1([])
 
     def get(self, lesson_id):
         """

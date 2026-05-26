@@ -114,8 +114,8 @@ def clean_filename(s, minimal_change=False):
     """
 
     # First, deal with URL encoded strings
-    h = html_parser.HTMLParser()
-    s = h.unescape(s)
+    import html
+    s = html.unescape(s)
     s = unquote_plus(s)
 
     # Strip forbidden characters
