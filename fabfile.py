@@ -77,7 +77,7 @@ def release_check():
     tags = local("git tag", capture=True)
     tags = set(tags.splitlines())
     if env.version in tags:
-        raise Exception("Already released v. %r" % env.version)
+        raise RuntimeError("Already released v. %r" % env.version)
 
 
 @task
